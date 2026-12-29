@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "power-control-ai"
+version = "1.0.0"
+description = "Deterministic power plant / substation simulation and advisory control kernel"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+power-control-ai = "power_control_ai.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
