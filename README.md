@@ -26,6 +26,11 @@ python3 power_ai.py
 PYTHONPATH=src python3 -m power_control_ai.cli decide --help
 ```
 
+## Related kernels in this repository
+
+- [datacenter-control/](datacenter-control/) -- data-center compute, cooling, and power coordination
+- [traffic-signal/](traffic-signal/) -- adaptive traffic-signal control with safety interlocks
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [DISCLAIMER](DISCLAIMER).
