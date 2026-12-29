@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 
 from .audit import AuditLogger
+from .ml import OnlineLoadForecaster, PowerQLearningAgent
 from .config import GridConfig
 from .models import (
     ActionType,
@@ -34,11 +35,16 @@ class PowerControlAI:
         self,
         config: GridConfig | None = None,
         audit_logger: AuditLogger | None = None,
+        rl_agent: PowerQLearningAgent | None = None,
+        load_forecaster: OnlineLoadForecaster | None = None,
     ) -> None:
         self.config = config or GridConfig.default_50hz()
         self.config.ensure_valid()
         self.safety = SafetyInterlock(self.config)
         self.audit = audit_logger
+        self.rl_agent = rl_agent
+        self.load_forecaster = load_forecaster
+        self.last_rl_action_idx: int = 2
         self._freq_integral_mw: float = 0.0
         self._last_timestamp_s: float | None = None
         self._last_tap_change_s: float | None = None
@@ -92,7 +98,7 @@ class PowerControlAI:
                 allocations.append((u.unit_id, share))
         return allocations
 
-    def decide(self, state: GridState) -> ControlDecision:
+    def decide(self, state: GridState, *, explore: bool = False) -> ControlDecision:
         t0 = time.perf_counter()
         cfg = self.config
         dt = self._compute_dt(state)
@@ -152,6 +158,17 @@ class PowerControlAI:
         else:
             # Slow leak inside deadband to prevent drift
             self._freq_integral_mw *= 0.9
+
+        # Optional ML layer: online load forecast + Q-learning proactive bias (strictly clamped below)
+        rl_bias_mw = 0.0
+        pred_load_mw = state.load_mw
+        if self.load_forecaster is not None:
+            pred_load_mw = self.load_forecaster.observe_and_update(state.load_mw)
+            raw_delta_mw += 0.25 * (pred_load_mw - state.load_mw)
+        if self.rl_agent is not None:
+            s_key = self.rl_agent.discretize(state, cfg, pred_load_mw)
+            self.last_rl_action_idx, rl_bias_mw = self.rl_agent.select_action(s_key, explore=explore)
+            raw_delta_mw += rl_bias_mw
 
         # Enforce step and ramp-rate limits
         max_delta = min(cfg.max_step_mw, cfg.max_ramp_mw_per_s * dt)
@@ -411,6 +428,8 @@ class PowerControlAI:
                 "pi_integral_mw": self._freq_integral_mw,
                 "cmd_gen_delta_mw": cmd_delta_mw,
                 "cmd_bess_mw": bess_mw,
+                "rl_bias_mw": rl_bias_mw,
+                "forecast_load_mw": pred_load_mw,
             },
             latency_ms=latency_ms,
         )

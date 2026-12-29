@@ -7,6 +7,7 @@ protection relay or SCADA actuation without utility safety engineering.
 from .audit import AuditLogger
 from .config import GridConfig
 from .controller import PowerControlAI
+from .ml import OnlineLoadForecaster, PowerQLearningAgent, train_power_agent
 from .models import (
     ActionType,
     ControlAction,
@@ -28,7 +29,10 @@ __all__ = [
     "GridConfig",
     "GridSimulator",
     "GridState",
+    "OnlineLoadForecaster",
     "PowerControlAI",
+    "PowerQLearningAgent",
+    "train_power_agent",
     "SafetyInterlock",
     "SafetyResult",
     "Severity",
@@ -38,4 +42,4 @@ __all__ = [
     "get_scenario",
 ]
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"

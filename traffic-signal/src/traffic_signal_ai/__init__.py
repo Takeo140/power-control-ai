@@ -7,6 +7,7 @@ direct actuation of live public traffic signal controllers.
 from .audit import AuditLogger
 from .config import IntersectionConfig
 from .controller import CorridorCoordinator, TrafficSignalAI
+from .ml import QLearningSignalAgent, TrafficFlowForecaster, train_signal_agent
 from .models import (
     Approach,
     ApproachTelemetry,
@@ -37,6 +38,9 @@ __all__ = [
     "IntersectionConfig",
     "IntersectionState",
     "Phase",
+    "QLearningSignalAgent",
+    "TrafficFlowForecaster",
+    "train_signal_agent",
     "SafetyInterlock",
     "SafetyResult",
     "Severity",
@@ -50,4 +54,4 @@ __all__ = [
     "get_scenario",
 ]
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"

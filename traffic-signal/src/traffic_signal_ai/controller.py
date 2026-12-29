@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 
 from .audit import AuditLogger
+from .ml import QLearningSignalAgent, TrafficFlowForecaster
 from .config import IntersectionConfig
 from .models import (
     Approach,
@@ -36,11 +37,16 @@ class TrafficSignalAI:
         self,
         config: IntersectionConfig | None = None,
         audit_logger: AuditLogger | None = None,
+        rl_agent: QLearningSignalAgent | None = None,
+        flow_forecaster: TrafficFlowForecaster | None = None,
     ) -> None:
         self.config = config or IntersectionConfig.standard_4way()
         self.config.ensure_valid()
         self.safety = SafetyInterlock(self.config)
         self.audit = audit_logger
+        self.rl_agent = rl_agent
+        self.flow_forecaster = flow_forecaster
+        self.last_rl_action: int = 0
         self._last_served_s: dict[Phase, float] = {
             Phase.NS_THROUGH: 0.0,
             Phase.EW_THROUGH: 0.0,
@@ -142,6 +148,7 @@ class TrafficSignalAI:
         state: IntersectionState,
         *,
         green_wave_bias: dict[Phase, float] | None = None,
+        explore: bool = False,
     ) -> ControlDecision:
         t0 = time.perf_counter()
         cfg = self.config
@@ -260,6 +267,16 @@ class TrafficSignalAI:
                     desired_phase = best_other
                     interlocks.append("max_green_reached")
                     reasons.append(f"max_green_rotate_to_{desired_phase.value}")
+        elif self.rl_agent is not None and state.current_phase in (Phase.NS_THROUGH, Phase.EW_THROUGH):
+            s_key = self.rl_agent.discretize(state, self.flow_forecaster)
+            rl_act = self.rl_agent.select_action(s_key, explore=explore)
+            self.last_rl_action = rl_act
+            if rl_act == 1:
+                desired_phase = Phase.EW_THROUGH if state.current_phase == Phase.NS_THROUGH else Phase.NS_THROUGH
+                reasons.append(f"rl_policy_switch_to_{desired_phase.value}")
+            else:
+                desired_phase = state.current_phase
+                reasons.append(f"rl_policy_hold_{state.current_phase.value}")
         elif best_phase != state.current_phase and (best_score - cur_score) >= cfg.min_switch_margin:
             desired_phase = best_phase
             reasons.append(f"max_pressure_switch_to_{best_phase.value} (margin={best_score - cur_score:.2f})")

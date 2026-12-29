@@ -7,6 +7,7 @@ actuation of live BMS/DCIM, PDU breakers, or production power/thermal equipment.
 from .audit import AuditLogger
 from .config import DataCenterConfig
 from .controller import DataCenterControlAI
+from .ml import OnlineThermalDemandForecaster, QLearningCoolingAgent, train_datacenter_agent
 from .models import (
     ActionType,
     ControlAction,
@@ -34,6 +35,9 @@ __all__ = [
     "DataCenterControlAI",
     "DataCenterSimulator",
     "DataCenterState",
+    "OnlineThermalDemandForecaster",
+    "QLearningCoolingAgent",
+    "train_datacenter_agent",
     "SafetyInterlock",
     "SafetyResult",
     "ServerRackState",
@@ -45,4 +49,4 @@ __all__ = [
     "get_scenario",
 ]
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"

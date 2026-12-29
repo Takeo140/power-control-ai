@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 
 from .audit import AuditLogger
+from .ml import OnlineThermalDemandForecaster, QLearningCoolingAgent
 from .config import DataCenterConfig
 from .models import (
     ActionType,
@@ -30,17 +31,22 @@ class DataCenterControlAI:
         self,
         config: DataCenterConfig | None = None,
         audit_logger: AuditLogger | None = None,
+        rl_agent: QLearningCoolingAgent | None = None,
+        forecaster: OnlineThermalDemandForecaster | None = None,
     ) -> None:
         self.config = config or DataCenterConfig.hyperscale_dc()
         self.config.ensure_valid()
         self.safety = SafetyInterlock(self.config)
         self.audit = audit_logger
+        self.rl_agent = rl_agent
+        self.forecaster = forecaster
+        self.last_rl_action_idx: int = 2
         self._last_scale_s: float | None = None
 
     def reset(self) -> None:
         self._last_scale_s = None
 
-    def decide(self, state: DataCenterState) -> ControlDecision:
+    def decide(self, state: DataCenterState, *, explore: bool = False) -> ControlDecision:
         t0 = time.perf_counter()
         cfg = self.config
 
@@ -205,6 +211,17 @@ class DataCenterControlAI:
                     )
                 )
 
+            # Optional ML layer: online CPU/thermal forecast + Q-learning CRAC/fan bias
+            rl_crac_delta = 0.0
+            rl_fan_offset = 0.0
+            if self.forecaster is not None:
+                pred_cpu, pred_temp = self.forecaster.observe(state.cpu_util_pct, state.max_rack_temp_c)
+            else:
+                pred_cpu, pred_temp = state.cpu_util_pct, state.max_rack_temp_c
+            if self.rl_agent is not None:
+                s_key = self.rl_agent.discretize(state, pred_cpu, pred_temp)
+                self.last_rl_action_idx, (rl_crac_delta, rl_fan_offset) = self.rl_agent.select_action(s_key, explore=explore)
+
             # Adjust CRAC supply-air setpoint smoothly toward ASHRAE-safe optimum
             rack_hot = state.max_rack_temp_c >= cfg.rack_temp_warning_c
             temp_err = state.inlet_temp_c - cfg.target_inlet_temp_c
@@ -218,6 +235,7 @@ class DataCenterControlAI:
             else:
                 new_sp = state.crac_setpoint_c
 
+            new_sp = max(cfg.crac_setpoint_min_c, min(cfg.crac_setpoint_max_c, new_sp + rl_crac_delta))
             if abs(new_sp - state.crac_setpoint_c) >= 0.4:
                 actions.append(
                     ControlAction(
@@ -236,7 +254,7 @@ class DataCenterControlAI:
                 target_fan += temp_err * 8.0
             if rack_hot:
                 target_fan = max(target_fan, 85.0)
-            target_fan = max(cfg.fan_speed_min_pct, min(cfg.fan_speed_max_pct, target_fan))
+            target_fan = max(cfg.fan_speed_min_pct, min(cfg.fan_speed_max_pct, target_fan + rl_fan_offset))
             if abs(target_fan - state.fan_speed_pct) >= 4.0:
                 actions.append(
                     ControlAction(
