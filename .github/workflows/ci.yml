@@ -17,5 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run tests
+      - name: Power control tests
         run: PYTHONPATH=src python3 -m unittest discover -s tests -v
+      - name: Data center control tests
+        run: cd datacenter-control && PYTHONPATH=src python3 -m unittest discover -s tests -v
+      - name: Traffic signal tests
+        run: cd traffic-signal && PYTHONPATH=src python3 -m unittest discover -s tests -v

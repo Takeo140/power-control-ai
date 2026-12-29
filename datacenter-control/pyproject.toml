@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "datacenter-control-ai"
+version = "1.0.0"
+description = "Co-optimized compute, cooling/PUE, and power-capping data center control AI"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+datacenter-control-ai = "datacenter_control_ai.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
